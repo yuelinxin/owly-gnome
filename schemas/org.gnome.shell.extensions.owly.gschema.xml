@@ -1,5 +1,9 @@
 <schemalist>
   <schema id="org.gnome.shell.extensions.owly" path="/org/gnome/shell/extensions/owly/">
+    <key name="standalone-menu" type="b">
+      <default>false</default>
+      <summary>Use a dedicated panel menu in place of the Quick Settings tile</summary>
+    </key>
     <key name="show-indicator" type="b">
       <default>true</default>
       <summary>Show a top-bar icon while the radio is on</summary>

@@ -1,8 +1,10 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import St from 'gi://St';
 
 import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as QuickSettings from 'resource:///org/gnome/shell/ui/quickSettings.js';
 
@@ -30,23 +32,57 @@ export default class OwlyExtension extends Extension {
             title: 'Owly', iconName: ICON, toggleMode: false,
         });
         this._tile.connect('clicked', () => this._toggle());
-        const menu = this._tile.menu;
-        menu.setHeader(ICON, 'Owly AirDrop', _('Share with nearby Apple devices'));
+        this._tile.menu.setHeader(ICON, 'Owly AirDrop', _('Share with nearby Apple devices'));
+        this._indicator.quickSettingsItems.push(this._tile);
+        Main.panel.statusArea.quickSettings.addExternalIndicator(this._indicator);
+
+        this._panelButton = new PanelMenu.Button(0.5, 'Owly AirDrop');
+        this._panelIcon = new St.Icon({
+            gicon: new Gio.FileIcon({file: this.dir.resolve_relative_path('icons/owly-symbolic.svg')}),
+            style_class: 'system-status-icon',
+        });
+        this._panelButton.add_child(this._panelIcon);
+        this._radioSwitch = new PopupMenu.PopupSwitchMenuItem('Owly AirDrop', false);
+        this._radioSwitch.connect('toggled', (_item, checked) => {
+            if (checked !== (this._state() === 'up'))
+                this._toggle();
+        });
+        this._panelButton.menu.addMenuItem(this._radioSwitch);
+        this._panelButton.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        Main.panel.addToStatusArea(this.uuid, this._panelButton);
+
+        this._menus = [this._tile.menu, this._panelButton.menu].map(menu => this._addActions(menu));
         this._settings = this.getSettings();
-        this._settings.connectObject('changed::show-indicator', () => this._sync(), this._tile);
-        this._receive = menu.addAction(_('Receive files…'), () => this._transfer('receive'));
-        this._search = menu.addAction(_('Find devices to send to'), () => this._browse());
-        this._devices = new PopupMenu.PopupMenuSection();
-        menu.addMenuItem(this._devices);
+        this._settings.connectObject('changed::show-indicator', () => this._sync(),
+            'changed::standalone-menu', () => this._syncPlacement(), this._tile);
+        this._syncPlacement();
+        this._connect(this._cancel);
+    }
+
+    _addActions(menu) {
+        const receive = menu.addAction(_('Receive files…'), () => this._transfer('receive'),
+            'folder-download-symbolic');
+        const search = menu.addAction(_('Find devices to send to'), () => this._browse(),
+            'edit-find-symbolic');
+        const devices = new PopupMenu.PopupMenuSection();
+        menu.addMenuItem(devices);
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         const prefs = menu.addAction(_('Preferences…'), () => this.openPreferences(),
             'preferences-system-symbolic');
         prefs.visible = Main.sessionMode.allowSettings;
         menu._settingsActions[this.uuid] = prefs;
-        this._indicator.quickSettingsItems.push(this._tile);
-        Main.panel.statusArea.quickSettings.addExternalIndicator(this._indicator);
+        return {receive, search, devices};
+    }
+
+    _syncPlacement() {
+        const standalone = this._settings.get_boolean('standalone-menu');
+        if (standalone)
+            this._tile.menu.close();
+        else
+            this._panelButton.menu.close();
+        this._panelButton.container.visible = standalone;
+        this._tile.visible = !standalone;
         this._sync();
-        this._connect(this._cancel);
     }
 
     async _connect(cancel) {
@@ -90,13 +126,22 @@ export default class OwlyExtension extends Extension {
         this._tile.subtitle = this._stopping ? _('Stopping…') :
             subtitles[state] ?? _('Service unavailable');
         this._tile.checked = state === 'up';
-        this._icon.visible = state === 'up' && this._settings.get_boolean('show-indicator');
-        this._receive.setSensitive(ready && !this._windows.has('receive'));
-        this._search.setSensitive(ready && !this._scan);
-        this._search.label.text = this._scan ? _('Searching…') : _('Find devices to send to');
-        if (!ready) {
+        this._icon.visible = this._tile.visible && state === 'up' && this._settings.get_boolean('show-indicator');
+        this._panelIcon.opacity = state === 'up' ? 255 : 170;
+        this._panelButton.accessible_name = `Owly AirDrop · ${this._tile.subtitle}`;
+        this._radioSwitch.setToggleState(state === 'up');
+        const canToggle = !this._stopping &&
+            ((state === 'idle' && !this._radio) || (state === 'up' && Boolean(this._radio)));
+        this._radioSwitch.setStatus(canToggle ? null : this._tile.subtitle);
+        this._radioSwitch.setSensitive(canToggle);
+        if (!ready)
             this._stopTransfers();
-            this._devices.removeAll();
+        for (const {receive, search, devices} of this._menus) {
+            receive.setSensitive(ready && !this._windows.has('receive'));
+            search.setSensitive(ready && !this._scan);
+            search.label.text = this._scan ? _('Searching…') : _('Find devices to send to');
+            if (!ready)
+                devices.removeAll();
         }
     }
 
@@ -149,7 +194,8 @@ export default class OwlyExtension extends Extension {
     async _browse() {
         if (this._state() !== 'up' || this._scan)
             return;
-        this._devices.removeAll();
+        for (const {devices} of this._menus)
+            devices.removeAll();
         let proc;
         try {
             proc = Gio.Subprocess.new(['owly', 'browse', '--iface', this._iface(), '--seconds', '6'],
@@ -168,12 +214,14 @@ export default class OwlyExtension extends Extension {
                 if (!match)
                     continue;
                 const [, id, name] = match;
-                this._devices.addAction(name || id, () => this._transfer('send', id, name));
+                for (const {devices} of this._menus)
+                    devices.addAction(name || id, () => this._transfer('send', id, name));
                 count++;
             }
-            if (!count)
-                this._devices.addMenuItem(new PopupMenu.PopupMenuItem(
-                    _('No receivers found'), {reactive: false}));
+            if (!count) {
+                for (const {devices} of this._menus)
+                    devices.addMenuItem(new PopupMenu.PopupMenuItem(_('No receivers found'), {reactive: false}));
+            }
             Main.notify('Owly', count ? _('Choose a device in the Owly menu to send files.') :
                 _('No receivers found. Set AirDrop to Everyone for 10 Minutes and try again.'));
         } catch (e) {
@@ -232,7 +280,8 @@ export default class OwlyExtension extends Extension {
         this._settings = null;
         this._indicator.destroy();
         this._tile = this._indicator = this._icon = null;
-        this._devices = this._search = this._receive = null;
+        this._panelButton.destroy();
+        this._panelButton = this._panelIcon = this._radioSwitch = this._menus = null;
         this._windows = this._cancel = null;
     }
 }

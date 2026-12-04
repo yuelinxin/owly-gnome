@@ -203,3 +203,9 @@ msgstr "添加名称"
 
 msgid "Remove name"
 msgstr "移除名称"
+
+msgid "Standalone top-bar menu"
+msgstr "独立顶栏菜单"
+
+msgid "Open Owly from its own top-bar icon, even when the radio is off."
+msgstr "通过顶栏上的 Owly 图标打开菜单，无线电关闭时也可使用。"

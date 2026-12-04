@@ -14,9 +14,17 @@ export default class OwlyPreferences extends ExtensionPreferences {
 
         const appearance = new Adw.PreferencesGroup({title: _('Appearance')});
         page.add(appearance);
+        const standalone = new Adw.SwitchRow({
+            title: _('Standalone top-bar menu'),
+            subtitle: _('Open Owly from its own top-bar icon, even when the radio is off.'),
+        });
+        appearance.add(standalone);
+        settings.bind('standalone-menu', standalone, 'active', Gio.SettingsBindFlags.DEFAULT);
         const indicator = new Adw.SwitchRow({title: _('Show active icon in top bar')});
         appearance.add(indicator);
         settings.bind('show-indicator', indicator, 'active', Gio.SettingsBindFlags.DEFAULT);
+        settings.bind('standalone-menu', indicator, 'visible',
+            Gio.SettingsBindFlags.GET | Gio.SettingsBindFlags.INVERT_BOOLEAN);
 
         const transfers = new Adw.PreferencesGroup({title: _('File transfers')});
         page.add(transfers);

@@ -6,5 +6,5 @@
   "settings-schema": "org.gnome.shell.extensions.owly",
   "gettext-domain": "owly-gnome",
   "url": "https://github.com/yuelinxin/owly-gnome",
-  "version": 2
+  "version": 3
 }

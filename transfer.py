@@ -12,14 +12,15 @@ gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
+from desktop import APP_ID, ICON
 from owly_output import FILE, OFFER, PROGRESS, PROMPT, TARGET, URL, Records, display_name
 
 _ = gettext.translation("owly-gnome", Path(__file__).parent / "locale", fallback=True).gettext
 
 
 class Transfer(Adw.Application):
-    def __init__(self, mode, interface, target, target_name=None):
-        super().__init__(application_id="io.github.yuelinxin.OwlyTransfer",
+    def __init__(self, mode, interface, target="", target_name=None):
+        super().__init__(application_id=APP_ID,
                          flags=Gio.ApplicationFlags.NON_UNIQUE)
         self.receiving = mode == "receive"
         self.interface = interface
@@ -34,6 +35,11 @@ class Transfer(Adw.Application):
         self.timer = 0
         self.last_error = ""
         self.outcome = None
+
+    def do_startup(self):
+        Adw.Application.do_startup(self)
+        Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(str(ICON.parent))
+        Gtk.Window.set_default_icon_name(APP_ID)
 
     def do_activate(self):
         window_title = _("Receive with Owly") if self.receiving else _("Send with Owly")
@@ -179,7 +185,7 @@ class Transfer(Adw.Application):
             self.receive_event(line)
         elif line.startswith(str(self.folder) + "/") or line.startswith('"'):
             if self.offer is None and not self.actions.get_visible():
-                self.show_state("emblem-ok-symbolic", _("Received"), _("Ready for another request."))
+                self.show_state("object-select-symbolic", _("Received"), _("Ready for another request."))
                 if line.startswith('"'):
                     self.detail.set_label(display_name(line[1:-1]))
                     self.detail.set_selectable(True)
@@ -291,7 +297,7 @@ class Transfer(Adw.Application):
         if self.receiving and proc.get_successful():
             self.show_state("network-offline-symbolic", _("Receiver stopped"))
         elif not self.receiving and proc.get_successful() and self.outcome == "delivered":
-            self.show_state("emblem-ok-symbolic", _("Delivered"), self.target_name)
+            self.show_state("object-select-symbolic", _("Delivered"), self.target_name)
         elif self.outcome == "declined":
             self.show_state("dialog-information-symbolic", _("Recipient declined"), self.target_name)
         else:
@@ -310,4 +316,6 @@ class Transfer(Adw.Application):
 if __name__ == "__main__":
     if not Gtk.init_check() or Gdk.Display.get_default() is None:
         sys.exit(1)
+    GLib.set_prgname(APP_ID)
+    GLib.set_application_name("Owly")
     sys.exit(Transfer(*sys.argv[1:]).run([]))

@@ -14,6 +14,13 @@ const ICON = 'network-transmit-receive-symbolic';
 
 export default class OwlyExtension extends Extension {
     enable() {
+        // ZIP installs only unpack the extension. Register the desktop ID
+        // before the first transfer so Shell can associate its Wayland window.
+        try {
+            Gio.Subprocess.new(['python3', this.path + '/desktop.py'], Gio.SubprocessFlags.NONE);
+        } catch (e) {
+            console.warn(`Owly desktop registration failed: ${e.message}`);
+        }
         this._cancel = new Gio.Cancellable();
         this._windows = new Map();
         this._indicator = new QuickSettings.SystemIndicator();

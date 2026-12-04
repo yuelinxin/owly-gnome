@@ -209,3 +209,18 @@ msgstr "独立顶栏菜单"
 
 msgid "Open Owly from its own top-bar icon, even when the radio is off."
 msgstr "通过顶栏上的 Owly 图标打开菜单，无线电关闭时也可使用。"
+
+msgid "Owly is not installed"
+msgstr "尚未安装 Owly"
+
+msgid "Owly service unavailable"
+msgstr "Owly 后台服务不可用"
+
+msgid "Checking installation…"
+msgstr "正在检查安装状态…"
+
+msgid "Owly installation guide…"
+msgstr "Owly 安装指南…"
+
+msgid "Check installation again"
+msgstr "重新检查安装状态"

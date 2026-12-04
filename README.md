@@ -4,7 +4,7 @@ Control [Owly](https://github.com/t4t5/owly) from GNOME Quick Settings. The tile
 
 ## Install
 
-Requires GNOME Shell 51, a working Owly 0.5 installation (CLI and owlyd), Python 3 with PyGObject, GTK 4.10 or newer, and libadwaita 1.4 or newer. On Fedora the transfer window uses the `python3-gobject`, `gtk4` and `libadwaita` packages. Building the bundle also uses `make`, `gnome-extensions` and `msgfmt`.
+Requires GNOME Shell 51, GJS, GTK 4.10 or newer, libadwaita 1.4 or newer, and [Owly 0.5 (CLI and owlyd)](https://github.com/t4t5/owly#install). If Owly is missing, open the Owly menu and choose **Owly installation guide…** for your distribution. After installation choose **Check installation again**. If only the daemon is unavailable, the menu shows **Owly service unavailable**. Building the bundle also uses `make`, `gnome-extensions` and `msgfmt`.
 
 ```sh
 make install

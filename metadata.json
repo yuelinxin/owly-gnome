@@ -1,10 +1,10 @@
 {
   "uuid": "owly@yuelinxin.github.io",
   "name": "Owly AirDrop",
-  "description": "Control Owly’s AirDrop radio, discover nearby receivers and transfer files from Quick Settings.",
+  "description": "Control Owly’s AirDrop radio, discover nearby receivers and transfer files from Quick Settings or the top bar. Requires the Owly CLI and owlyd service (Owly 0.5).",
   "shell-version": ["51"],
   "settings-schema": "org.gnome.shell.extensions.owly",
   "gettext-domain": "owly-gnome",
   "url": "https://github.com/yuelinxin/owly-gnome",
-  "version": 7
+  "version": 8
 }

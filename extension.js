@@ -12,17 +12,13 @@ import * as QuickSettings from 'resource:///org/gnome/shell/ui/quickSettings.js'
 Gio._promisify(Gio.Subprocess.prototype, 'communicate_utf8_async');
 Gio._promisify(Gio.Subprocess.prototype, 'wait_async');
 
+const INSTALL_GUIDE = 'https://github.com/t4t5/owly#install';
 const SERVICE = 'io.github.t4t5.Owly';
 
 export default class OwlyExtension extends Extension {
     enable() {
-        // ZIP installs only unpack the extension. Register the desktop ID
-        // before the first transfer so Shell can associate its Wayland window.
-        try {
-            Gio.Subprocess.new(['python3', this.path + '/desktop.py'], Gio.SubprocessFlags.NONE);
-        } catch (e) {
-            console.warn(`Owly desktop registration failed: ${e.message}`);
-        }
+        this._cli = GLib.find_program_in_path('owly');
+        this._checking = false;
         this._cancel = new Gio.Cancellable();
         this._windows = new Map();
         this._indicator = new QuickSettings.SystemIndicator();
@@ -58,7 +54,7 @@ export default class OwlyExtension extends Extension {
         this._settings.connectObject('changed::show-indicator', () => this._sync(),
             'changed::standalone-menu', () => this._syncPlacement(), this._tile);
         this._syncPlacement();
-        this._connect(this._cancel);
+        this._checkBackend();
     }
 
     _notify(body) {
@@ -74,6 +70,14 @@ export default class OwlyExtension extends Extension {
     }
 
     _addActions(menu) {
+        const guide = menu.addAction(_('Owly installation guide…'), () => this._openGuide(),
+            'help-browser-symbolic');
+        const retry = menu.addAction(_('Check installation again'), () => this._checkBackend(),
+            'view-refresh-symbolic');
+        menu.connectObject('open-state-changed', (_menu, open) => {
+            if (open && this._cli !== GLib.find_program_in_path('owly'))
+                this._checkBackend();
+        }, this._tile);
         const receive = menu.addAction(_('Receive files…'), () => this._transfer('receive'),
             'folder-download-symbolic');
         const search = menu.addAction(_('Find devices to send to'), () => this._browse(),
@@ -85,7 +89,7 @@ export default class OwlyExtension extends Extension {
             'preferences-system-symbolic');
         prefs.visible = Main.sessionMode.allowSettings;
         menu._settingsActions[this.uuid] = prefs;
-        return {receive, search, devices};
+        return {guide, retry, receive, search, devices};
     }
 
     _syncPlacement() {
@@ -99,7 +103,28 @@ export default class OwlyExtension extends Extension {
         this._sync();
     }
 
-    async _connect(cancel) {
+    _openGuide() {
+        const cancel = this._cancel;
+        Gio.AppInfo.launch_default_for_uri_async(INSTALL_GUIDE, global.create_app_launch_context(0, -1),
+            cancel, (_source, result) => {
+                try {
+                    Gio.AppInfo.launch_default_for_uri_finish(result);
+                } catch (e) {
+                    if (!cancel.is_cancelled())
+                        this._notifyError(e.message);
+                }
+            });
+    }
+
+    async _checkBackend() {
+        if (this._checking)
+            return;
+        const cancel = this._cancel;
+        this._cli = GLib.find_program_in_path('owly');
+        this._checking = Boolean(this._cli);
+        this._sync();
+        if (!this._cli)
+            return;
         try {
             const bus = await Gio.DBus.get(Gio.BusType.SYSTEM, cancel);
             const proxy = await Gio.DBusProxy.new(
@@ -107,13 +132,18 @@ export default class OwlyExtension extends Extension {
                 '/io/github/t4t5/Owly', SERVICE + '.Radio1', cancel);
             if (cancel.is_cancelled())
                 return;
+            this._proxy?.disconnectObject(this._tile);
             this._proxy = proxy;
             proxy.connectObject('g-properties-changed', () => this._sync(),
                 'notify::g-name-owner', () => this._sync(), this._tile);
-            this._sync();
         } catch (e) {
             if (!cancel.is_cancelled())
-                this._notifyError(e.message);
+                console.warn(`Owly service unavailable: ${e.message}`);
+        } finally {
+            if (!cancel.is_cancelled()) {
+                this._checking = false;
+                this._sync();
+            }
         }
     }
 
@@ -130,27 +160,35 @@ export default class OwlyExtension extends Extension {
 
     _sync() {
         const state = this._state();
-        const ready = state === 'up' && !this._stopping;
+        const ready = Boolean(this._cli) && state === 'up' && !this._stopping;
         const subtitles = {
             idle: this._radio ? _('Starting…') : _('Off'),
             starting: _('Starting…'),
             up: this._radio ? _('On') : _('On · other session'),
             stopping: _('Stopping…'),
         };
-        this._tile.subtitle = this._stopping ? _('Stopping…') :
-            subtitles[state] ?? _('Service unavailable');
+        if (!this._cli)
+            this._tile.subtitle = _('Owly is not installed');
+        else if (this._checking && !state)
+            this._tile.subtitle = _('Checking installation…');
+        else
+            this._tile.subtitle = this._stopping ? _('Stopping…') :
+                subtitles[state] ?? _('Owly service unavailable');
         this._tile.checked = state === 'up';
         this._icon.visible = this._tile.visible && state === 'up' && this._settings.get_boolean('show-indicator');
         this._panelIcon.opacity = state === 'up' ? 255 : 170;
         this._panelButton.accessible_name = `Owly AirDrop · ${this._tile.subtitle}`;
         this._radioSwitch.setToggleState(state === 'up');
-        const canToggle = !this._stopping &&
+        const canToggle = Boolean(this._cli) && !this._stopping &&
             ((state === 'idle' && !this._radio) || (state === 'up' && Boolean(this._radio)));
         this._radioSwitch.setStatus(canToggle ? null : this._tile.subtitle);
         this._radioSwitch.setSensitive(canToggle);
         if (!ready)
             this._stopTransfers();
-        for (const {receive, search, devices} of this._menus) {
+        for (const {guide, retry, receive, search, devices} of this._menus) {
+            const needsSetup = !this._cli || (!state && !this._checking);
+            guide.visible = retry.visible = needsSetup;
+            receive.visible = search.visible = !needsSetup;
             receive.setSensitive(ready && !this._windows.has('receive'));
             search.setSensitive(ready && !this._scan);
             search.label.text = this._scan ? _('Searching…') : _('Find devices to send to');
@@ -161,6 +199,10 @@ export default class OwlyExtension extends Extension {
 
     _toggle() {
         const state = this._state();
+        if (!this._cli || !state) {
+            this._tile.menu.open();
+            return;
+        }
         if (this._stopping || state === 'starting' || state === 'stopping')
             return;
         if (this._radio) {
@@ -171,8 +213,6 @@ export default class OwlyExtension extends Extension {
             this._startRadio(this._cancel);
         } else if (state === 'up') {
             this._notify(_('Stop the radio in the session that started it.'));
-        } else {
-            this._notifyError(_('Check that owlyd is installed and available on the system bus.'));
         }
     }
 
@@ -255,7 +295,7 @@ export default class OwlyExtension extends Extension {
         let proc;
         const windows = this._windows;
         try {
-            proc = Gio.Subprocess.new(['python3', this.path + '/transfer.py', mode, this._iface(), id, name],
+            proc = Gio.Subprocess.new(['gjs', '-m', this.path + '/transfer.js', mode, this._iface(), id, name],
                 Gio.SubprocessFlags.NONE);
             windows.set(mode, proc);
             this._sync();

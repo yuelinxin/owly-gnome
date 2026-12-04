@@ -7,7 +7,7 @@ from gi.repository import Gio, GLib
 
 APP_ID = "io.github.yuelinxin.OwlyTransfer"
 ROOT = Path(__file__).resolve().parent
-ICON = ROOT / "icons" / (APP_ID + ".svg")
+ICON = ROOT / "icons" / "owly-symbolic.svg"
 
 
 def register():

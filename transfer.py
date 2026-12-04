@@ -57,7 +57,7 @@ class Transfer(Adw.Application):
     def do_startup(self):
         Adw.Application.do_startup(self)
         Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(str(ICON.parent))
-        Gtk.Window.set_default_icon_name(APP_ID)
+        Gtk.Window.set_default_icon_name(ICON.stem)
 
     def do_activate(self):
         window_title = _("Receive with Owly") if self.receiving else _("Send with Owly")

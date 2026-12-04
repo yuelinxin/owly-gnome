@@ -4,6 +4,7 @@ import St from 'gi://St';
 
 import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as QuickSettings from 'resource:///org/gnome/shell/ui/quickSettings.js';
@@ -12,7 +13,6 @@ Gio._promisify(Gio.Subprocess.prototype, 'communicate_utf8_async');
 Gio._promisify(Gio.Subprocess.prototype, 'wait_async');
 
 const SERVICE = 'io.github.t4t5.Owly';
-const ICON = 'network-transmit-receive-symbolic';
 
 export default class OwlyExtension extends Extension {
     enable() {
@@ -27,18 +27,20 @@ export default class OwlyExtension extends Extension {
         this._windows = new Map();
         this._indicator = new QuickSettings.SystemIndicator();
         this._icon = this._indicator._addIndicator();
-        this._icon.icon_name = ICON;
+        const owl = new Gio.FileIcon({file: this.dir.resolve_relative_path('icons/owly-symbolic.svg')});
+        this._icon.gicon = owl;
         this._tile = new QuickSettings.QuickMenuToggle({
-            title: 'Owly', iconName: ICON, toggleMode: false,
+            title: 'Owly', toggleMode: false,
         });
+        this._tile.gicon = owl;
         this._tile.connect('clicked', () => this._toggle());
-        this._tile.menu.setHeader(ICON, 'Owly AirDrop', _('Share with nearby Apple devices'));
+        this._tile.menu.setHeader(owl, 'Owly AirDrop', _('Share with nearby Apple devices'));
         this._indicator.quickSettingsItems.push(this._tile);
         Main.panel.statusArea.quickSettings.addExternalIndicator(this._indicator);
 
         this._panelButton = new PanelMenu.Button(0.5, 'Owly AirDrop');
         this._panelIcon = new St.Icon({
-            gicon: new Gio.FileIcon({file: this.dir.resolve_relative_path('icons/owly-symbolic.svg')}),
+            gicon: owl,
             style_class: 'system-status-icon',
         });
         this._panelButton.add_child(this._panelIcon);
@@ -57,6 +59,18 @@ export default class OwlyExtension extends Extension {
             'changed::standalone-menu', () => this._syncPlacement(), this._tile);
         this._syncPlacement();
         this._connect(this._cancel);
+    }
+
+    _notify(body) {
+        const source = MessageTray.getSystemSource();
+        source.addNotification(new MessageTray.Notification({
+            source, title: 'Owly', body, gicon: this._icon.gicon, isTransient: true,
+        }));
+    }
+
+    _notifyError(body) {
+        console.warn(`Owly: ${body}`);
+        this._notify(body);
     }
 
     _addActions(menu) {
@@ -99,7 +113,7 @@ export default class OwlyExtension extends Extension {
             this._sync();
         } catch (e) {
             if (!cancel.is_cancelled())
-                Main.notifyError('Owly', e.message);
+                this._notifyError(e.message);
         }
     }
 
@@ -156,9 +170,9 @@ export default class OwlyExtension extends Extension {
         } else if (state === 'idle') {
             this._startRadio(this._cancel);
         } else if (state === 'up') {
-            Main.notify('Owly', _('Stop the radio in the session that started it.'));
+            this._notify(_('Stop the radio in the session that started it.'));
         } else {
-            Main.notifyError('Owly', _('Check that owlyd is installed and available on the system bus.'));
+            this._notifyError(_('Check that owlyd is installed and available on the system bus.'));
         }
     }
 
@@ -178,10 +192,10 @@ export default class OwlyExtension extends Extension {
             }
             await proc.wait_async(null);
             if (!cancel.is_cancelled() && !this._stopping && !proc.get_successful())
-                Main.notifyError('Owly', lastLine || _('Could not start the radio.'));
+                this._notifyError(lastLine || _('Could not start the radio.'));
         } catch (e) {
             if (!cancel.is_cancelled())
-                Main.notifyError('Owly', e.message);
+                this._notifyError(e.message);
         } finally {
             if (!cancel.is_cancelled()) {
                 this._radio = null;
@@ -222,11 +236,11 @@ export default class OwlyExtension extends Extension {
                 for (const {devices} of this._menus)
                     devices.addMenuItem(new PopupMenu.PopupMenuItem(_('No receivers found'), {reactive: false}));
             }
-            Main.notify('Owly', count ? _('Choose a device in the Owly menu to send files.') :
+            this._notify(count ? _('Choose a device in the Owly menu to send files.') :
                 _('No receivers found. Set AirDrop to Everyone for 10 Minutes and try again.'));
         } catch (e) {
             if (this._tile && (!proc || this._scan === proc))
-                Main.notifyError('Owly', e.message);
+                this._notifyError(e.message);
         } finally {
             if (this._scan === proc && this._tile) {
                 this._scan = null;
@@ -247,10 +261,10 @@ export default class OwlyExtension extends Extension {
             this._sync();
             await proc.wait_async(null);
             if (windows.get(mode) === proc && !proc.get_successful())
-                Main.notifyError('Owly', _('Could not open the transfer window. Check the GTK and libadwaita dependencies.'));
+                this._notifyError(_('Could not open the transfer window. Check the GTK and libadwaita dependencies.'));
         } catch (e) {
             if (windows === this._windows)
-                Main.notifyError('Owly', e.message);
+                this._notifyError(e.message);
         } finally {
             if (windows.get(mode) === proc) {
                 windows.delete(mode);

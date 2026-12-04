@@ -9,7 +9,9 @@ export default class OwlyPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         window.set_default_size(540, 560);
         const settings = this.getSettings();
-        const page = new Adw.PreferencesPage({title: _('General')});
+        Gtk.IconTheme.get_for_display(window.get_display()).add_search_path(this.dir.get_child('icons').get_path());
+        window.icon_name = 'owly-symbolic';
+        const page = new Adw.PreferencesPage({title: _('General'), icon_name: 'owly-symbolic'});
         window.add(page);
 
         const appearance = new Adw.PreferencesGroup({title: _('Appearance')});

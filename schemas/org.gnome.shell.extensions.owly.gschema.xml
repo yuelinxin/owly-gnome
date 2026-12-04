@@ -1,0 +1,8 @@
+<schemalist>
+  <schema id="org.gnome.shell.extensions.owly" path="/org/gnome/shell/extensions/owly/">
+    <key name="show-indicator" type="b">
+      <default>true</default>
+      <summary>Show a top-bar icon while the radio is on</summary>
+    </key>
+  </schema>
+</schemalist>

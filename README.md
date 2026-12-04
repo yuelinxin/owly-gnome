@@ -1,0 +1,29 @@
+# Owly AirDrop for GNOME
+
+Control [Owly](https://github.com/t4t5/owly) from GNOME Quick Settings. The tile shows the radio state, and a top-bar indicator appears while the radio is on. You can hide the icon using **Show active icon in top bar** in the Owly menu.
+
+## Install
+
+Requires GNOME Shell 51, a working Owly 0.5 installation (CLI and owlyd), Python 3 with PyGObject, GTK 4.10 or newer, and the GTK 4 version of VTE (Vte 3.91 typelib). On Fedora the transfer window uses the `python3-gobject`, `gtk4` and `vte291-gtk4` packages. Building the bundle also uses `make`, `gnome-extensions` and `msgfmt`.
+
+```sh
+make install
+```
+
+Sign out and back in so GNOME Shell discovers the extension. Then run:
+
+```sh
+gnome-extensions enable owly@yuelinxin.github.io
+```
+
+## Share files
+
+1. Open the top-right system menu and click **Owly** to start the radio. Exclusive-mode adapters can temporarily disconnect Wi-Fi. Click again when finished to return the adapter to normal use.
+2. **Send** — Set the Apple device to **Everyone for 10 Minutes**. In the arrow menu beside Owly, select **Find devices to send to**. After discovery, reopen the menu, select the receiver and choose one or more local files. The transfer window shows progress and the result.
+3. **Receive** — Select **Receive files…**. Leave the window open. Review the sender and items in Owly’s prompt, type `y` and press Enter to accept. Received files go to your XDG Downloads folder. Close the window to stop receiving.
+
+If the radio is already on in another session, the menu can use it to transfer files. The original session controls when it shuts down. Turning off the radio or disabling the extension closes its transfer windows. The tile follows owlyd’s system D-Bus properties, and uses `owly radio up` to preserve the backend’s Wi-Fi restoration behavior.
+
+## License
+
+GPL-2.0-or-later.

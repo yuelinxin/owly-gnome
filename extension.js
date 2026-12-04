@@ -1,0 +1,234 @@
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+
+import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import * as QuickSettings from 'resource:///org/gnome/shell/ui/quickSettings.js';
+
+Gio._promisify(Gio.Subprocess.prototype, 'communicate_utf8_async');
+Gio._promisify(Gio.Subprocess.prototype, 'wait_async');
+
+const SERVICE = 'io.github.t4t5.Owly';
+const ICON = 'network-transmit-receive-symbolic';
+
+export default class OwlyExtension extends Extension {
+    enable() {
+        this._cancel = new Gio.Cancellable();
+        this._windows = new Map();
+        this._indicator = new QuickSettings.SystemIndicator();
+        this._icon = this._indicator._addIndicator();
+        this._icon.icon_name = ICON;
+        this._tile = new QuickSettings.QuickMenuToggle({
+            title: 'Owly', iconName: ICON, toggleMode: false,
+        });
+        this._tile.connect('clicked', () => this._toggle());
+        const menu = this._tile.menu;
+        menu.setHeader(ICON, 'Owly AirDrop', _('Share with nearby Apple devices'));
+        this._settings = this.getSettings();
+        const showIcon = new PopupMenu.PopupSwitchMenuItem(_('Show active icon in top bar'),
+            this._settings.get_boolean('show-indicator'));
+        showIcon.connect('toggled', (_item, enabled) => this._settings.set_boolean('show-indicator', enabled));
+        this._settings.connectObject('changed::show-indicator', () => {
+            showIcon.setToggleState(this._settings.get_boolean('show-indicator'));
+            this._sync();
+        }, this._tile);
+        this._receive = menu.addAction(_('Receive files…'), () => this._transfer('receive'));
+        this._search = menu.addAction(_('Find devices to send to'), () => this._browse());
+        this._devices = new PopupMenu.PopupMenuSection();
+        menu.addMenuItem(this._devices);
+        menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        menu.addMenuItem(showIcon);
+        this._indicator.quickSettingsItems.push(this._tile);
+        Main.panel.statusArea.quickSettings.addExternalIndicator(this._indicator);
+        this._sync();
+        this._connect(this._cancel);
+    }
+
+    async _connect(cancel) {
+        try {
+            const bus = await Gio.DBus.get(Gio.BusType.SYSTEM, cancel);
+            const proxy = await Gio.DBusProxy.new(
+                bus, Gio.DBusProxyFlags.NONE, null, SERVICE,
+                '/io/github/t4t5/Owly', SERVICE + '.Radio1', cancel);
+            if (cancel.is_cancelled())
+                return;
+            this._proxy = proxy;
+            proxy.connectObject('g-properties-changed', () => this._sync(),
+                'notify::g-name-owner', () => this._sync(), this._tile);
+            this._sync();
+        } catch (e) {
+            if (!cancel.is_cancelled())
+                Main.notifyError('Owly', e.message);
+        }
+    }
+
+    _state() {
+        return this._proxy?.g_name_owner
+            ? this._proxy.get_cached_property('State')?.get_string()[0]
+            : null;
+    }
+
+    _iface() {
+        const link = this._proxy?.get_cached_property('Link');
+        return link?.lookup_value('interface', null)?.get_string()[0] ?? 'awdl0';
+    }
+
+    _sync() {
+        const state = this._state();
+        const ready = state === 'up' && !this._stopping;
+        const subtitles = {
+            idle: this._radio ? _('Starting…') : _('Off'),
+            starting: _('Starting…'),
+            up: this._radio ? _('On') : _('On · other session'),
+            stopping: _('Stopping…'),
+        };
+        this._tile.subtitle = this._stopping ? _('Stopping…') :
+            subtitles[state] ?? _('Service unavailable');
+        this._tile.checked = state === 'up';
+        this._icon.visible = state === 'up' && this._settings.get_boolean('show-indicator');
+        this._receive.setSensitive(ready && !this._windows.has('receive'));
+        this._search.setSensitive(ready && !this._scan);
+        this._search.label.text = this._scan ? _('Searching…') : _('Find devices to send to');
+        if (!ready) {
+            this._stopTransfers();
+            this._devices.removeAll();
+        }
+    }
+
+    _toggle() {
+        const state = this._state();
+        if (this._stopping || state === 'starting' || state === 'stopping')
+            return;
+        if (this._radio) {
+            this._stopping = true;
+            this._radio.send_signal(15);
+            this._sync();
+        } else if (state === 'idle') {
+            this._startRadio(this._cancel);
+        } else if (state === 'up') {
+            Main.notify('Owly', _('Stop the radio in the session that started it.'));
+        } else {
+            Main.notifyError('Owly', _('Check that owlyd is installed and available on the system bus.'));
+        }
+    }
+
+    async _startRadio(cancel) {
+        let lastLine = '';
+        try {
+            const proc = Gio.Subprocess.new(['owly', 'radio', 'up'], Gio.SubprocessFlags.STDERR_PIPE);
+            this._radio = proc;
+            this._sync();
+            const stream = new Gio.DataInputStream({base_stream: proc.get_stderr_pipe()});
+            // The radio can run all day. Keep only the latest diagnostic.
+            for (;;) {
+                const [line] = await stream.read_line_async(GLib.PRIORITY_DEFAULT, null);
+                if (line === null)
+                    break;
+                lastLine = new TextDecoder().decode(line);
+            }
+            await proc.wait_async(null);
+            if (!cancel.is_cancelled() && !this._stopping && !proc.get_successful())
+                Main.notifyError('Owly', lastLine || _('Could not start the radio.'));
+        } catch (e) {
+            if (!cancel.is_cancelled())
+                Main.notifyError('Owly', e.message);
+        } finally {
+            if (!cancel.is_cancelled()) {
+                this._radio = null;
+                this._stopping = false;
+                this._sync();
+            }
+        }
+    }
+
+    async _browse() {
+        if (this._state() !== 'up' || this._scan)
+            return;
+        this._devices.removeAll();
+        let proc;
+        try {
+            proc = Gio.Subprocess.new(['owly', 'browse', '--iface', this._iface(), '--seconds', '6'],
+                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
+            this._scan = proc;
+            this._sync();
+            const [output, error] = await proc.communicate_utf8_async(null, null);
+            if (this._scan !== proc)
+                return;
+            if (!proc.get_successful())
+                throw new Error(error.trim() || _('Discovery failed.'));
+            let count = 0;
+            for (const line of output.split('\n')) {
+                // Owly 0.5 prints a service ID, a Rust debug-quoted name and a socket address.
+                const match = line.match(/^(\S+)\s+"(.*)"\s+\(([^()]+)\)$/u);
+                if (!match)
+                    continue;
+                const [, id, name] = match;
+                this._devices.addAction(name || id, () => this._transfer('send', id));
+                count++;
+            }
+            if (!count)
+                this._devices.addMenuItem(new PopupMenu.PopupMenuItem(
+                    _('No receivers found'), {reactive: false}));
+            Main.notify('Owly', count ? _('Choose a device in the Owly menu to send files.') :
+                _('No receivers found. Set AirDrop to Everyone for 10 Minutes and try again.'));
+        } catch (e) {
+            if (this._tile && (!proc || this._scan === proc))
+                Main.notifyError('Owly', e.message);
+        } finally {
+            if (this._scan === proc && this._tile) {
+                this._scan = null;
+                this._sync();
+            }
+        }
+    }
+
+    async _transfer(mode, id = '') {
+        if (this._state() !== 'up' || this._windows.has(mode))
+            return;
+        let proc;
+        const windows = this._windows;
+        try {
+            proc = Gio.Subprocess.new(['python3', this.path + '/transfer.py', mode, this._iface(), id],
+                Gio.SubprocessFlags.NONE);
+            windows.set(mode, proc);
+            this._sync();
+            await proc.wait_async(null);
+            if (windows.get(mode) === proc && !proc.get_successful())
+                Main.notifyError('Owly', _('Could not open the transfer window. Check the GTK and VTE dependencies.'));
+        } catch (e) {
+            if (windows === this._windows)
+                Main.notifyError('Owly', e.message);
+        } finally {
+            if (windows.get(mode) === proc) {
+                windows.delete(mode);
+                this._sync();
+            }
+        }
+    }
+
+    _stopTransfers() {
+        if (this._scan) {
+            this._scan.force_exit();
+            this._scan = null;
+        }
+        for (const proc of this._windows.values())
+            proc.send_signal(15);
+        this._windows.clear();
+    }
+
+    disable() {
+        this._cancel.cancel();
+        this._stopTransfers();
+        this._radio?.send_signal(15);
+        this._radio = null;
+        this._stopping = false;
+        this._proxy = null;
+        this._tile.destroy();
+        this._settings = null;
+        this._indicator.destroy();
+        this._tile = this._indicator = this._icon = null;
+        this._devices = this._search = this._receive = null;
+        this._windows = this._cancel = null;
+    }
+}

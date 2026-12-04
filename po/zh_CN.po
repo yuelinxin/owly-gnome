@@ -1,0 +1,91 @@
+msgid ""
+msgstr ""
+"Language: zh_CN\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Share with nearby Apple devices"
+msgstr "与附近的 Apple 设备共享"
+
+msgid "Show active icon in top bar"
+msgstr "在顶栏显示活动图标"
+
+msgid "Receive files…"
+msgstr "接收文件…"
+
+msgid "Find devices to send to"
+msgstr "查找接收设备"
+
+msgid "Starting…"
+msgstr "正在启动…"
+
+msgid "Off"
+msgstr "已关闭"
+
+msgid "On"
+msgstr "已开启"
+
+msgid "On · other session"
+msgstr "已开启 · 其他会话"
+
+msgid "Stopping…"
+msgstr "正在关闭…"
+
+msgid "Service unavailable"
+msgstr "服务不可用"
+
+msgid "Searching…"
+msgstr "正在搜索…"
+
+msgid "Stop the radio in the session that started it."
+msgstr "请在启动无线电的会话中将其关闭。"
+
+msgid "Check that owlyd is installed and available on the system bus."
+msgstr "请检查是否已安装 owlyd 并可通过系统总线访问。"
+
+msgid "Could not start the radio."
+msgstr "无法启动无线电。"
+
+msgid "Discovery failed."
+msgstr "搜索失败。"
+
+msgid "No receivers found"
+msgstr "未找到接收设备"
+
+msgid "Choose a device in the Owly menu to send files."
+msgstr "请在 Owly 菜单中选择要发送到的设备。"
+
+msgid "No receivers found. Set AirDrop to Everyone for 10 Minutes and try again."
+msgstr "未找到接收设备。请将“隔空投送”设为“所有人（10 分钟）”后重试。"
+
+msgid "Could not open the transfer window. Check the GTK and VTE dependencies."
+msgstr "无法打开传输窗口。请检查 GTK 和 VTE 依赖。"
+
+msgid "Receive with Owly"
+msgstr "使用 Owly 接收"
+
+msgid "Send with Owly"
+msgstr "使用 Owly 发送"
+
+msgid "Save to %s. Type y and press Enter to accept a request."
+msgstr "保存到 %s。要接受请求，请输入 y 并按回车键。"
+
+msgid "Choose files to send."
+msgstr "请选择要发送的文件。"
+
+msgid "Choose files to send"
+msgstr "选择要发送的文件"
+
+msgid "Choose local files that Owly can read."
+msgstr "请选择 Owly 可以读取的本地文件。"
+
+msgid "Sending files. The recipient must accept the request."
+msgstr "正在发送文件。接收方需要接受请求。"
+
+msgid "Delivered."
+msgstr "已送达。"
+
+msgid "Receiver stopped."
+msgstr "已停止接收。"
+
+msgid "Owly stopped. See the message below."
+msgstr "Owly 已停止，请查看下方消息。"

@@ -10,7 +10,7 @@ import gi
 
 gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from owly_output import FILE, OFFER, PROGRESS, PROMPT, TARGET, URL, Records, display_name
 
@@ -308,4 +308,6 @@ class Transfer(Adw.Application):
 
 
 if __name__ == "__main__":
+    if not Gtk.init_check() or Gdk.Display.get_default() is None:
+        sys.exit(1)
     sys.exit(Transfer(*sys.argv[1:]).run([]))

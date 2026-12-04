@@ -33,19 +33,12 @@ export default class OwlyExtension extends Extension {
         const menu = this._tile.menu;
         menu.setHeader(ICON, 'Owly AirDrop', _('Share with nearby Apple devices'));
         this._settings = this.getSettings();
-        const showIcon = new PopupMenu.PopupSwitchMenuItem(_('Show active icon in top bar'),
-            this._settings.get_boolean('show-indicator'));
-        showIcon.connect('toggled', (_item, enabled) => this._settings.set_boolean('show-indicator', enabled));
-        this._settings.connectObject('changed::show-indicator', () => {
-            showIcon.setToggleState(this._settings.get_boolean('show-indicator'));
-            this._sync();
-        }, this._tile);
+        this._settings.connectObject('changed::show-indicator', () => this._sync(), this._tile);
         this._receive = menu.addAction(_('Receive files…'), () => this._transfer('receive'));
         this._search = menu.addAction(_('Find devices to send to'), () => this._browse());
         this._devices = new PopupMenu.PopupMenuSection();
         menu.addMenuItem(this._devices);
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        menu.addMenuItem(showIcon);
         const prefs = menu.addAction(_('Preferences…'), () => this.openPreferences(),
             'preferences-system-symbolic');
         prefs.visible = Main.sessionMode.allowSettings;

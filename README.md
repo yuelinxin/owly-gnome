@@ -1,6 +1,6 @@
 # Owly AirDrop for GNOME
 
-Control [Owly](https://github.com/t4t5/owly) from GNOME Quick Settings. The tile shows the radio state, and a top-bar indicator appears while the radio is on. You can hide the icon using **Show active icon in top bar** in the Owly menu.
+Control [Owly](https://github.com/t4t5/owly) from GNOME Quick Settings. The tile shows the radio state, and a top-bar indicator appears while the radio is on. You can hide the icon using **Show active icon in top bar** in Preferences.
 
 ## Install
 
@@ -27,6 +27,8 @@ If the radio is already on in another session, the menu can use it to transfer f
 ## Preferences
 
 Open the gear beside Owly AirDrop in GNOME Extensions, or choose **Preferences…** in the Owly menu. The top-bar icon setting takes effect immediately. The receive folder applies the next time you open the receiver. Use the undo button beside a custom folder to return to Downloads.
+
+Under **Auto-accept files**, enter the exact name shown on an incoming AirDrop request and click **+**. Remove a name with **−**. Changes apply to subsequent requests while the receiver is open. Every device reporting a listed name can send files automatically. Owly 0.5 exposes a self-reported name, so this list cannot verify a physical device. The list starts empty and link requests always require a response.
 
 ## License
 

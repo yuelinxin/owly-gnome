@@ -188,3 +188,18 @@ msgstr "选择文件夹"
 
 msgid "Choose a local folder"
 msgstr "请选择本地文件夹"
+
+msgid "Auto-accept files"
+msgstr "自动接收文件（白名单）"
+
+msgid "Files from these exact AirDrop names are accepted automatically while the receiver is open. Another device can use the same name. Links always ask."
+msgstr "接收窗口打开时，自动接收以下名称完全匹配的设备发来的文件。其他设备也可以使用相同的名称。链接始终需要确认。"
+
+msgid "AirDrop device name"
+msgstr "隔空投送设备名称"
+
+msgid "Add name"
+msgstr "添加名称"
+
+msgid "Remove name"
+msgstr "移除名称"

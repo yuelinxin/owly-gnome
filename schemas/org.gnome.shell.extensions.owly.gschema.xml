@@ -8,5 +8,9 @@
       <default>''</default>
       <summary>Folder for received files, or empty to use Downloads</summary>
     </key>
+    <key name="auto-accept-names" type="as">
+      <default>[]</default>
+      <summary>Exact AirDrop sender names for automatic file acceptance</summary>
+    </key>
   </schema>
 </schemalist>

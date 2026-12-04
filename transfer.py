@@ -18,17 +18,20 @@ from owly_output import FILE, OFFER, PROGRESS, PROMPT, TARGET, URL, Records, dis
 _ = gettext.translation("owly-gnome", Path(__file__).parent / "locale", fallback=True).gettext
 
 
-def receive_folder():
-    default = Path(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD)
-                   or Path.home() / "Downloads")
+def receiver_settings():
     schemas = Path(__file__).resolve().parent / "schemas"
     if not (schemas / "gschemas.compiled").exists():
-        return default
+        return None
     source = Gio.SettingsSchemaSource.new_from_directory(
         str(schemas), Gio.SettingsSchemaSource.get_default(), False)
     schema = source.lookup("org.gnome.shell.extensions.owly", False)
-    settings = Gio.Settings.new_full(schema, None, None)
-    folder = Path(settings.get_string("receive-folder"))
+    return Gio.Settings.new_full(schema, None, None)
+
+
+def receive_folder(settings):
+    default = Path(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD)
+                   or Path.home() / "Downloads")
+    folder = Path(settings.get_string("receive-folder")) if settings else default
     return folder if folder.is_absolute() else default
 
 
@@ -40,7 +43,9 @@ class Transfer(Adw.Application):
         self.interface = interface
         self.target = target
         self.target_name = target_name or target
-        self.folder = receive_folder() if self.receiving else None
+        self.settings = receiver_settings() if self.receiving else None
+        self.folder = receive_folder(self.settings) if self.receiving else None
+        self.auto_reply = 0
         self.cancel = Gio.Cancellable()
         self.proc = None
         self.offer = None
@@ -211,33 +216,44 @@ class Transfer(Adw.Application):
         if line.startswith("receiving as "):
             self.show_state("network-receive-symbolic", _("Ready to receive"),
                             _("Choose this computer in AirDrop on the sending device."))
-        elif match := OFFER.fullmatch(line):
+        elif (match := OFFER.fullmatch(line)) and self.offer is None:
             self.clear_offer()
             self.offer = []
+            self.offer_invalid = False
             self.sender = display_name(match[1])
+            self.raw_sender = match[1]
+            self.offer_started = GLib.get_monotonic_time()
             self.clear_items()
             self.detail.set_selectable(False)
             self.show_state("network-receive-symbolic", _("Incoming AirDrop"), self.sender)
         elif line == PROMPT.decode():
             if self.offer:
-                for name, info, icon in self.offer:
-                    self.add_item(name, info, icon)
+                for name, info, is_file in self.offer:
+                    self.add_item(name, info, "text-x-generic-symbolic" if is_file else "insert-link-symbolic")
                 self.show_state("network-receive-symbolic", _("%s wants to share") % self.sender)
                 # Owly expires its stdin prompt at 15 seconds. Stop accepting earlier.
                 self.respond_by = GLib.get_monotonic_time() + 12 * GLib.USEC_PER_SEC
+                files_only = all(is_file for _name, _info, is_file in self.offer)
+                if files_only and self.name_allowed():
+                    # Process any queued withdrawal, timeout or newer request first.
+                    self.auto_reply = GLib.idle_add(self.auto_accept)
+                else:
+                    self.window.present()
                 self.actions.set_visible(True)
-                self.window.present()
                 self.timer = GLib.timeout_add_seconds(1, self.tick)
                 self.tick()
             self.offer = None
         elif self.offer is not None:
+            if self.offer_invalid:
+                return
             if match := FILE.fullmatch(line):
                 size = GLib.format_size(int(match[3])) if match[3] else match[2]
-                self.offer.append((display_name(match[1]), size, "text-x-generic-symbolic"))
+                self.offer.append((display_name(match[1]), size, True))
             elif match := URL.fullmatch(line):
-                self.offer.append((display_name(match[1]), _("Link"), "insert-link-symbolic"))
+                self.offer.append((display_name(match[1]), _("Link"), False))
             else:
-                self.clear_offer()
+                self.offer.clear()
+                self.offer_invalid = True
                 self.show_state("dialog-warning-symbolic", _("Could not read this request"))
         elif line in ("timed out", "the request was withdrawn"):
             self.clear_offer()
@@ -245,6 +261,21 @@ class Transfer(Adw.Application):
         elif line.startswith("transfer failed: "):
             self.clear_offer()
             self.show_state("dialog-error-symbolic", _("Transfer failed"), line.removeprefix("transfer failed: "))
+
+    def name_allowed(self):
+        if not self.settings:
+            return False
+        # The backend prints Rust debug strings. Compare the original token so
+        # escaped controls never collide with a literal user-entered name.
+        return any(name.strip() and self.raw_sender == name.replace("\\", "\\\\").replace('"', '\\"')
+                   for name in self.settings.get_strv("auto-accept-names"))
+
+    def auto_accept(self):
+        self.auto_reply = 0
+        if (self.respond_by and self.name_allowed()
+                and GLib.get_monotonic_time() - self.offer_started < 10 * GLib.USEC_PER_SEC):
+            self.answer(True)
+        return GLib.SOURCE_REMOVE
 
     def tick(self):
         remaining = self.respond_by - GLib.get_monotonic_time()
@@ -261,6 +292,9 @@ class Transfer(Adw.Application):
     def clear_offer(self):
         self.offer = None
         self.respond_by = 0
+        if self.auto_reply:
+            GLib.source_remove(self.auto_reply)
+            self.auto_reply = 0
         self.actions.set_visible(False)
         if self.timer:
             GLib.source_remove(self.timer)

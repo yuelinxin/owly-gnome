@@ -7,7 +7,7 @@ import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Ex
 
 export default class OwlyPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
-        window.set_default_size(520, 340);
+        window.set_default_size(540, 560);
         const settings = this.getSettings();
         const page = new Adw.PreferencesPage({title: _('General')});
         window.add(page);
@@ -64,9 +64,57 @@ export default class OwlyPreferences extends ExtensionPreferences {
                 }
             });
         });
+        const allowlist = new Adw.PreferencesGroup({
+            title: _('Auto-accept files'),
+            description: _('Files from these exact AirDrop names are accepted automatically while the receiver is open. Another device can use the same name. Links always ask.'),
+        });
+        page.add(allowlist);
+        const entry = new Adw.EntryRow({title: _('AirDrop device name')});
+        const add = new Gtk.Button({
+            icon_name: 'list-add-symbolic', tooltip_text: _('Add name'),
+            valign: Gtk.Align.CENTER, css_classes: ['flat'], sensitive: false,
+        });
+        entry.add_suffix(add);
+        allowlist.add(entry);
+
+        const rows = [];
+        const names = () => settings.get_strv('auto-accept-names');
+        const canAdd = () => entry.text.trim().length > 0 && !names().includes(entry.text);
+        const addName = () => {
+            if (canAdd()) {
+                settings.set_strv('auto-accept-names', [...names(), entry.text]);
+                entry.text = '';
+            }
+        };
+        entry.connect('changed', () => { add.sensitive = canAdd(); });
+        entry.connect('entry-activated', addName);
+        add.connect('clicked', addName);
+
+        const refreshNames = () => {
+            for (const row of rows)
+                allowlist.remove(row);
+            rows.length = 0;
+            for (const name of names()) {
+                const row = new Adw.ActionRow({title: name, use_markup: false});
+                const remove = new Gtk.Button({
+                    icon_name: 'list-remove-symbolic', tooltip_text: _('Remove name'),
+                    valign: Gtk.Align.CENTER, css_classes: ['flat'],
+                });
+                remove.connect('clicked', () => {
+                    settings.set_strv('auto-accept-names', names().filter(item => item !== name));
+                });
+                row.add_suffix(remove);
+                allowlist.add(row);
+                rows.push(row);
+            }
+            add.sensitive = canAdd();
+        };
+        refreshNames();
+        const namesChanged = settings.connect('changed::auto-accept-names', refreshNames);
         window.connect('close-request', () => {
             cancel.cancel();
             settings.disconnect(changed);
+            settings.disconnect(namesChanged);
             return false;
         });
     }

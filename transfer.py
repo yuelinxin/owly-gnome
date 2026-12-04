@@ -18,6 +18,20 @@ from owly_output import FILE, OFFER, PROGRESS, PROMPT, TARGET, URL, Records, dis
 _ = gettext.translation("owly-gnome", Path(__file__).parent / "locale", fallback=True).gettext
 
 
+def receive_folder():
+    default = Path(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD)
+                   or Path.home() / "Downloads")
+    schemas = Path(__file__).resolve().parent / "schemas"
+    if not (schemas / "gschemas.compiled").exists():
+        return default
+    source = Gio.SettingsSchemaSource.new_from_directory(
+        str(schemas), Gio.SettingsSchemaSource.get_default(), False)
+    schema = source.lookup("org.gnome.shell.extensions.owly", False)
+    settings = Gio.Settings.new_full(schema, None, None)
+    folder = Path(settings.get_string("receive-folder"))
+    return folder if folder.is_absolute() else default
+
+
 class Transfer(Adw.Application):
     def __init__(self, mode, interface, target="", target_name=None):
         super().__init__(application_id=APP_ID,
@@ -26,8 +40,7 @@ class Transfer(Adw.Application):
         self.interface = interface
         self.target = target
         self.target_name = target_name or target
-        self.folder = Path(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD)
-                           or Path.home() / "Downloads")
+        self.folder = receive_folder() if self.receiving else None
         self.cancel = Gio.Cancellable()
         self.proc = None
         self.offer = None
@@ -75,7 +88,7 @@ class Transfer(Adw.Application):
             self.actions.append(button)
         body.append(self.actions)
         if self.receiving:
-            folder_button = Gtk.Button(label=_("Open Downloads"),
+            folder_button = Gtk.Button(label=_("Open folder"),
                                        halign=Gtk.Align.CENTER, css_classes=["flat"])
             folder_button.set_tooltip_text(str(self.folder))
             folder_button.connect("clicked", self.open_folder)
@@ -87,7 +100,7 @@ class Transfer(Adw.Application):
             try:
                 self.folder.mkdir(parents=True, exist_ok=True)
             except OSError as error:
-                self.show_state("dialog-error-symbolic", _("Cannot open Downloads"), str(error))
+                self.show_state("dialog-error-symbolic", _("Cannot open receive folder"), str(error))
                 return
             self.show_state("network-receive-symbolic", _("Starting receiver…"))
             self.start(["receive", "--iface", self.interface, "--dir", str(self.folder)])
@@ -183,7 +196,7 @@ class Transfer(Adw.Application):
             self.send_event(line, stderr)
         elif stderr:
             self.receive_event(line)
-        elif line.startswith(str(self.folder) + "/") or line.startswith('"'):
+        elif line.startswith(str(self.folder).rstrip("/") + "/") or line.startswith('"'):
             if self.offer is None and not self.actions.get_visible():
                 self.show_state("object-select-symbolic", _("Received"), _("Ready for another request."))
                 if line.startswith('"'):

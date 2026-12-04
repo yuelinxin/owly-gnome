@@ -20,9 +20,13 @@ gnome-extensions enable owly@yuelinxin.github.io
 
 1. Open the top-right system menu and click **Owly** to start the radio. Exclusive-mode adapters can temporarily disconnect Wi-Fi. Click again when finished to return the adapter to normal use.
 2. **Send** — Set the Apple device to **Everyone for 10 Minutes**. In the arrow menu beside Owly, select **Find devices to send to**. After discovery, reopen the menu, select the receiver and choose one or more local files. The transfer window shows progress and the result.
-3. **Receive** — Select **Receive files…**. Leave the window open. Review the sender, file names and sizes, then click **Accept** or **Decline** before the request expires. Received files go to your XDG Downloads folder. Close the window to stop receiving.
+3. **Receive** — Select **Receive files…**. Leave the window open. Review the sender, file names and sizes, then click **Accept** or **Decline** before the request expires. Received files go to your XDG Downloads folder by default. Close the window to stop receiving.
 
 If the radio is already on in another session, the menu can use it to transfer files. The original session controls when it shuts down. Turning off the radio or disabling the extension closes its transfer windows. The tile follows owlyd’s system D-Bus properties, and uses `owly radio up` to preserve the backend’s Wi-Fi restoration behavior.
+
+## Preferences
+
+Open the gear beside Owly AirDrop in GNOME Extensions, or choose **Preferences…** in the Owly menu. The top-bar icon setting takes effect immediately. The receive folder applies the next time you open the receiver. Use the undo button beside a custom folder to return to Downloads.
 
 ## License
 

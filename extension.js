@@ -46,6 +46,10 @@ export default class OwlyExtension extends Extension {
         menu.addMenuItem(this._devices);
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         menu.addMenuItem(showIcon);
+        const prefs = menu.addAction(_('Preferences…'), () => this.openPreferences(),
+            'preferences-system-symbolic');
+        prefs.visible = Main.sessionMode.allowSettings;
+        menu._settingsActions[this.uuid] = prefs;
         this._indicator.quickSettingsItems.push(this._tile);
         Main.panel.statusArea.quickSettings.addExternalIndicator(this._indicator);
         this._sync();

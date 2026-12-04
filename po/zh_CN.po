@@ -72,11 +72,11 @@ msgstr "拒绝"
 msgid "Accept"
 msgstr "接受"
 
-msgid "Open Downloads"
-msgstr "打开下载文件夹"
+msgid "Open folder"
+msgstr "打开文件夹"
 
-msgid "Cannot open Downloads"
-msgstr "无法打开下载文件夹"
+msgid "Cannot open receive folder"
+msgstr "无法打开接收文件夹"
 
 msgid "Starting receiver…"
 msgstr "正在启动接收…"
@@ -164,3 +164,27 @@ msgstr "对方已拒绝"
 
 msgid "Check the Owly radio and try again."
 msgstr "请检查 Owly 是否已开启，然后重试。"
+
+msgid "Preferences…"
+msgstr "首选项…"
+
+msgid "General"
+msgstr "常规"
+
+msgid "Appearance"
+msgstr "外观"
+
+msgid "File transfers"
+msgstr "文件传输"
+
+msgid "Receive folder"
+msgstr "接收文件夹"
+
+msgid "Use default Downloads folder"
+msgstr "恢复默认下载文件夹"
+
+msgid "Choose a folder"
+msgstr "选择文件夹"
+
+msgid "Choose a local folder"
+msgstr "请选择本地文件夹"

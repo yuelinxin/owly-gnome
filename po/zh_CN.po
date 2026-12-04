@@ -57,8 +57,8 @@ msgstr "请在 Owly 菜单中选择要发送到的设备。"
 msgid "No receivers found. Set AirDrop to Everyone for 10 Minutes and try again."
 msgstr "未找到接收设备。请将“隔空投送”设为“所有人（10 分钟）”后重试。"
 
-msgid "Could not open the transfer window. Check the GTK and VTE dependencies."
-msgstr "无法打开传输窗口。请检查 GTK 和 VTE 依赖。"
+msgid "Could not open the transfer window. Check the GTK and libadwaita dependencies."
+msgstr "无法打开传输窗口。请检查 GTK 和 libadwaita 依赖。"
 
 msgid "Receive with Owly"
 msgstr "使用 Owly 接收"
@@ -66,26 +66,101 @@ msgstr "使用 Owly 接收"
 msgid "Send with Owly"
 msgstr "使用 Owly 发送"
 
-msgid "Save to %s. Type y and press Enter to accept a request."
-msgstr "保存到 %s。要接受请求，请输入 y 并按回车键。"
+msgid "Decline"
+msgstr "拒绝"
 
-msgid "Choose files to send."
-msgstr "请选择要发送的文件。"
+msgid "Accept"
+msgstr "接受"
+
+msgid "Open Downloads"
+msgstr "打开下载文件夹"
+
+msgid "Cannot open Downloads"
+msgstr "无法打开下载文件夹"
+
+msgid "Starting receiver…"
+msgstr "正在启动接收…"
+
+msgid "Choose files"
+msgstr "选择文件"
 
 msgid "Choose files to send"
 msgstr "选择要发送的文件"
 
+msgid "Cannot select files"
+msgstr "无法选择文件"
+
 msgid "Choose local files that Owly can read."
 msgstr "请选择 Owly 可以读取的本地文件。"
 
-msgid "Sending files. The recipient must accept the request."
-msgstr "正在发送文件。接收方需要接受请求。"
+msgid "Finding receiver…"
+msgstr "正在查找接收设备…"
 
-msgid "Delivered."
-msgstr "已送达。"
+msgid "Could not start Owly"
+msgstr "无法启动 Owly"
 
-msgid "Receiver stopped."
-msgstr "已停止接收。"
+msgid "Received"
+msgstr "已接收"
 
-msgid "Owly stopped. See the message below."
-msgstr "Owly 已停止，请查看下方消息。"
+msgid "Ready for another request."
+msgstr "可以接收下一次请求。"
+
+msgid "Saved to %s"
+msgstr "已保存到 %s"
+
+msgid "Ready to receive"
+msgstr "等待接收"
+
+msgid "Choose this computer in AirDrop on the sending device."
+msgstr "请在发送设备的“隔空投送”中选择这台电脑。"
+
+msgid "Incoming AirDrop"
+msgstr "收到隔空投送请求"
+
+msgid "%s wants to share"
+msgstr "%s 想与你分享"
+
+msgid "Link"
+msgstr "链接"
+
+msgid "Could not read this request"
+msgstr "无法读取此请求"
+
+msgid "Request expired"
+msgstr "请求已失效"
+
+msgid "Transfer failed"
+msgstr "传输失败"
+
+msgid "Respond within %s s"
+msgstr "请在 %s 秒内选择"
+
+msgid "Could not answer request"
+msgstr "无法回应请求"
+
+msgid "Receiving…"
+msgstr "正在接收…"
+
+msgid "Request declined"
+msgstr "已拒绝请求"
+
+msgid "Waiting for acceptance"
+msgstr "等待对方接受"
+
+msgid "Sending…"
+msgstr "正在发送…"
+
+msgid "%(sent)s of %(total)s"
+msgstr "%(sent)s / %(total)s"
+
+msgid "Receiver stopped"
+msgstr "已停止接收"
+
+msgid "Delivered"
+msgstr "已送达"
+
+msgid "Recipient declined"
+msgstr "对方已拒绝"
+
+msgid "Check the Owly radio and try again."
+msgstr "请检查 Owly 是否已开启，然后重试。"

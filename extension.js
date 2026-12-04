@@ -164,7 +164,7 @@ export default class OwlyExtension extends Extension {
                 if (!match)
                     continue;
                 const [, id, name] = match;
-                this._devices.addAction(name || id, () => this._transfer('send', id));
+                this._devices.addAction(name || id, () => this._transfer('send', id, name));
                 count++;
             }
             if (!count)
@@ -183,19 +183,19 @@ export default class OwlyExtension extends Extension {
         }
     }
 
-    async _transfer(mode, id = '') {
+    async _transfer(mode, id = '', name = '') {
         if (this._state() !== 'up' || this._windows.has(mode))
             return;
         let proc;
         const windows = this._windows;
         try {
-            proc = Gio.Subprocess.new(['python3', this.path + '/transfer.py', mode, this._iface(), id],
+            proc = Gio.Subprocess.new(['python3', this.path + '/transfer.py', mode, this._iface(), id, name],
                 Gio.SubprocessFlags.NONE);
             windows.set(mode, proc);
             this._sync();
             await proc.wait_async(null);
             if (windows.get(mode) === proc && !proc.get_successful())
-                Main.notifyError('Owly', _('Could not open the transfer window. Check the GTK and VTE dependencies.'));
+                Main.notifyError('Owly', _('Could not open the transfer window. Check the GTK and libadwaita dependencies.'));
         } catch (e) {
             if (windows === this._windows)
                 Main.notifyError('Owly', e.message);

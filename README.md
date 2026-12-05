@@ -4,7 +4,7 @@ Control [Owly](https://github.com/t4t5/owly) from GNOME Quick Settings. The tile
 
 ## Install
 
-Requires GNOME Shell 51, GJS, GTK 4.10 or newer, libadwaita 1.4 or newer, and [Owly 0.5 (CLI and owlyd)](https://github.com/t4t5/owly#install). If Owly is missing, open the Owly menu and choose **Owly installation guide…** for your distribution. After installation choose **Check installation again**. If only the daemon is unavailable, the menu shows **Owly service unavailable**. Building the bundle also uses `make`, `gnome-extensions` and `msgfmt`.
+Requires GNOME Shell 51, GJS, GTK 4.10 or newer, libadwaita 1.4 or newer, and the Owly CLI and `owlyd` service. For the backend version used by this extension, see the [Owly v0.5.0 release and packages](https://github.com/t4t5/owly/releases/tag/v0.5.0). If Owly is missing, open the Owly menu and choose **Owly installation guide…** for your distribution. After installation choose **Check installation again**. If only the daemon is unavailable, the menu shows **Owly service unavailable**. Building the extension bundle also uses `make`, `gnome-extensions` and `msgfmt`.
 
 ```sh
 make install
@@ -15,6 +15,17 @@ Sign out and back in so GNOME Shell discovers the extension. Then run:
 ```sh
 gnome-extensions enable owly@yuelinxin.github.io
 ```
+
+### Build the pinned backend from source
+
+The `vendor/owly` Git submodule pins the source for both `owly` and `owlyd`. From the root of a checkout, run the following to fetch the recorded commit and build both binaries using its Cargo lockfile:
+
+```sh
+git submodule update --init --recursive
+(cd vendor/owly && cargo build --release --locked -p owly-cli -p owlyd)
+```
+
+For a fresh checkout, `git clone --recurse-submodules https://github.com/yuelinxin/owly-gnome.git` also fetches the pinned source. Follow the [upstream installation steps](https://github.com/t4t5/owly/blob/v0.5.0/README.md#install) from `vendor/owly` to install the binaries and system service. The extension ZIP contains the GNOME interface and uses the system-installed backend at runtime. System package updates are managed by your distribution.
 
 ## Share files
 
